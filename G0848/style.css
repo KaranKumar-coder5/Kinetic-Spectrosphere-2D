@@ -1,0 +1,138 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  background: #070b18;
+  color: #f3e6c8;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+.shell {
+  min-height: 100%;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.topbar {
+  width: 100%;
+  max-width: 960px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.code {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #e6be6c;
+  background: rgba(230, 190, 108, 0.12);
+  border: 1px solid rgba(230, 190, 108, 0.35);
+  border-radius: 4px;
+  padding: 2px 7px;
+}
+
+h1 {
+  font-size: 20px;
+  letter-spacing: 0.04em;
+  color: #f7ebd2;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.btn {
+  border: 1px solid #6b81b0;
+  border-radius: 6px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  color: #f7ebd2;
+  background: #141e3c;
+  transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn:hover {
+  background: #1f2e59;
+  border-color: #e6be6c;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn-primary {
+  background: #243668;
+  border-color: #e6be6c;
+}
+
+.stage-wrap {
+  width: 100%;
+  max-width: 960px;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#game-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  background: #0a1024;
+  border: 1px solid rgba(230, 190, 108, 0.36);
+  border-radius: 6px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.62);
+}
+
+.hud-footer {
+  width: 100%;
+  max-width: 960px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 12px;
+  background: rgba(12, 19, 41, 0.85);
+  border: 1px solid rgba(107, 129, 176, 0.28);
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.status-line {
+  color: #c8d6f5;
+}
+
+.bindings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: #93a7d1;
+}
+
+.bindings strong {
+  color: #f0ca7b;
+}

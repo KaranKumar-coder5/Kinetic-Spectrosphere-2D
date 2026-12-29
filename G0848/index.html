@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>G0848 — Kinetic Spectroscope</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="code">G0848</span>
+          <h1>Kinetic Spectroscope</h1>
+        </div>
+        <div class="actions">
+          <button id="start-btn" type="button" class="btn btn-primary">Start</button>
+          <button id="retry-btn" type="button" class="btn btn-secondary">Retry</button>
+        </div>
+      </header>
+
+      <section class="stage-wrap" aria-label="Kinetic Spectroscope playfield">
+        <canvas id="game-canvas" width="960" height="540"></canvas>
+      </section>
+
+      <footer class="hud-footer" aria-label="Instructions and controls">
+        <p id="status-line" class="status-line">Press Start to enter the tutorial observatory.</p>
+        <p class="bindings">
+          <span><strong>A / ←</strong> Slide Left</span>
+          <span><strong>D / →</strong> Slide Right</span>
+          <span><strong>Space / C</strong> Clutch</span>
+          <span><strong>R</strong> Retry</span>
+        </p>
+      </footer>
+    </main>
+    <script src="./game.js"></script>
+  </body>
+</html>
