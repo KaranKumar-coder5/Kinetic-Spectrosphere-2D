@@ -7,6 +7,7 @@
   const BAND_MIN = -6;
   const BAND_MAX = 6;
   const BAND_STEP_PX = 24;
+  const CRANK_STEP_RAD = 0.42;
 
   const canvas = document.getElementById('game-canvas');
   const stageWrap = canvas.parentElement;
@@ -59,6 +60,15 @@
         reset: { x: 594, y: 318, state: 'idle', engaged: true },
       },
       {
+        id: 'stepLeft',
+        label: 'Step Left (-1)',
+        x: 422,
+        y: 165,
+        shape: { type: 'rect', w: 34, h: 42 },
+        state: 'idle',
+        reset: { x: 422, y: 165, state: 'idle' },
+      },
+      {
         id: 'bandSlider',
         label: 'Spectral Band',
         x: 630,
@@ -67,6 +77,15 @@
         state: 'idle',
         notch: -3,
         reset: { x: 630, y: 165, state: 'idle', notch: -3 },
+      },
+      {
+        id: 'stepRight',
+        label: 'Step Right (+1)',
+        x: 838,
+        y: 165,
+        shape: { type: 'rect', w: 34, h: 42 },
+        state: 'idle',
+        reset: { x: 838, y: 165, state: 'idle' },
       },
       {
         id: 'lockAmber',
@@ -93,6 +112,15 @@
     ];
   }
 
+  const heldKeys = new Set();
+
+  const pointerDrag = {
+    active: false,
+    partId: null,
+    anchorX: 0,
+    pointerId: null,
+  };
+
   const state = {
     started: false,
     elapsed: 0,
@@ -102,12 +130,20 @@
     hintDismissed: false,
     lullsActive: false,
     selectedId: null,
+    lastActionText: 'None',
     parts: createParts(),
     pointer: { x: LOGICAL_WIDTH / 2, y: LOGICAL_HEIGHT / 2, inside: false },
   };
 
   function getPart(id) {
     return state.parts.find((p) => p.id === id);
+  }
+
+  function clearHeldInput() {
+    heldKeys.clear();
+    pointerDrag.active = false;
+    pointerDrag.partId = null;
+    pointerDrag.pointerId = null;
   }
 
   function fitCanvasToWindow() {
@@ -160,15 +196,77 @@
     }
   }
 
+  function evaluateLocks() {
+    const slider = getPart('bandSlider');
+    const locks = [getPart('lockAmber'), getPart('lockCrimson')];
+    for (const lock of locks) {
+      if (slider.notch === lock.targetNotch) {
+        lock.state = 'completed';
+      }
+    }
+  }
+
+  // Unified action: keyboard & pointer produce the EXACT same notch delta
+  function slideBand(deltaNotches, sourceLabel) {
+    if (!state.started || deltaNotches === 0) return;
+
+    const slider = getPart('bandSlider');
+    const crank = getPart('crank');
+    const neighbor = getPart('neighborGear');
+    const clutch = getPart('clutch');
+
+    const prev = slider.notch;
+    slider.notch = Math.max(BAND_MIN, Math.min(BAND_MAX, slider.notch + deltaNotches));
+    const applied = slider.notch - prev;
+
+    if (applied !== 0) {
+      crank.angle += applied * CRANK_STEP_RAD;
+      if (clutch.engaged) {
+        neighbor.angle -= applied * CRANK_STEP_RAD * (58 / 46);
+      }
+      state.hintDismissed = true;
+      evaluateLocks();
+      selectPart('bandSlider');
+      state.lastActionText = `${sourceLabel}: band ${applied > 0 ? '+' : ''}${applied} → ${slider.notch}`;
+      const lockedCount = ['lockAmber', 'lockCrimson'].filter((id) => getPart(id).state === 'completed').length;
+      statusLine.textContent =
+        lockedCount === 2
+          ? 'Both tutorial locks aligned! Gust lulls remain on standby.'
+          : `${state.lastActionText}  |  Locks matched: ${lockedCount}/2`;
+    }
+  }
+
+  function toggleClutch(sourceLabel) {
+    if (!state.started) return;
+    const clutch = getPart('clutch');
+    clutch.engaged = !clutch.engaged;
+    selectPart('clutch');
+    state.hintDismissed = true;
+    state.lastActionText = `${sourceLabel}: clutch ${clutch.engaged ? 'ON' : 'OFF'}`;
+    statusLine.textContent = state.lastActionText;
+  }
+
+  function cycleSelection() {
+    if (!state.started) return;
+    const selectable = ['crank', 'bandSlider', 'clutch', 'neighborGear'];
+    const idx = selectable.indexOf(state.selectedId);
+    const nextId = selectable[(idx + 1) % selectable.length];
+    selectPart(nextId);
+    const part = getPart(nextId);
+    statusLine.textContent = `Selected: ${part.label} (${part.state})`;
+  }
+
   function startGame() {
     state.started = true;
     selectPart('crank');
-    statusLine.textContent = 'Tutorial Room — interactive objects active. Gust lulls remain inactive.';
+    statusLine.textContent = 'Tutorial Room active. Use A/D, ←/→, or drag crank/slider.';
   }
 
   function resetGame() {
+    clearHeldInput();
     state.elapsed = 0;
     state.hintDismissed = false;
+    state.lastActionText = 'Reset';
     state.selectedId = state.started ? 'crank' : null;
     for (const part of state.parts) {
       part.x = part.reset.x;
@@ -218,7 +316,6 @@
     ctx.lineWidth = part.state === 'selected' ? 2.6 : 1.8;
     ctx.stroke();
 
-    // Inner hub & spokes
     ctx.strokeStyle = border;
     ctx.lineWidth = 2;
     for (let s = 0; s < 4; s++) {
@@ -234,7 +331,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Crank knob on driver gear
     if (part.id === 'crank') {
       ctx.fillStyle = '#8b2f2f';
       ctx.strokeStyle = '#ffe5a3';
@@ -247,7 +343,6 @@
 
     ctx.restore();
 
-    // Distinct state ring halo
     if (part.state === 'selected' || part.state === 'completed') {
       ctx.strokeStyle = part.state === 'completed' ? 'rgba(53,230,154,0.55)' : 'rgba(255,217,120,0.5)';
       ctx.lineWidth = 2;
@@ -281,6 +376,21 @@
     ctx.fillText(engaged ? 'CLUTCH: ON' : 'CLUTCH: OFF', x, y + 4);
   }
 
+  function drawStepper(part, symbol) {
+    const { x, y } = part;
+    const { w, h } = part.shape;
+    ctx.fillStyle = part.state === 'selected' ? '#2c3d69' : '#182342';
+    ctx.fillRect(x - w / 2, y - h / 2, w, h);
+    ctx.strokeStyle = part.state === 'selected' ? '#ffd978' : '#8ea4d2';
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(x - w / 2, y - h / 2, w, h);
+
+    ctx.fillStyle = '#f7ebd2';
+    ctx.font = 'bold 20px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(symbol, x, y + 7);
+  }
+
   function drawBandSlider(part) {
     const { x, y, notch } = part;
     const { w, h } = part.shape;
@@ -292,7 +402,6 @@
     ctx.lineWidth = part.state === 'selected' ? 2.4 : 1.6;
     ctx.strokeRect(x - w / 2, y - h / 2, w, h);
 
-    // Fraunhofer reference ticks
     for (let n = BAND_MIN; n <= BAND_MAX; n++) {
       const tx = x + n * BAND_STEP_PX;
       const major = n === 0 || n === 2 || n === 4;
@@ -304,7 +413,6 @@
       ctx.stroke();
     }
 
-    // Active dispersed spectral band with dark absorption lines
     const bandX = x + notch * BAND_STEP_PX;
     const bandGrad = ctx.createLinearGradient(bandX - 66, y, bandX + 66, y);
     bandGrad.addColorStop(0, '#ff4b6e');
@@ -315,13 +423,11 @@
     ctx.fillStyle = bandGrad;
     ctx.fillRect(bandX - 66, y - 13, 132, 26);
 
-    // Dark Fraunhofer absorption notches carved inside the light band
     ctx.fillStyle = '#070b1a';
     for (const off of [-34, -4, 18, 42]) {
       ctx.fillRect(bandX + off, y - 14, 4, 28);
     }
 
-    // Center indicator reticle
     ctx.strokeStyle = '#fff5d6';
     ctx.lineWidth = 2;
     ctx.strokeRect(bandX - 3, y - 18, 6, 36);
@@ -415,7 +521,6 @@
     ctx.lineTo(286, 265);
     ctx.stroke();
 
-    // Prism funnel toward spectral reference track
     ctx.fillStyle = 'rgba(130, 206, 255, 0.24)';
     ctx.strokeStyle = '#d9f0ff';
     ctx.lineWidth = 1.8;
@@ -427,7 +532,6 @@
     ctx.fill();
     ctx.stroke();
 
-    // Dispersion fan from prism into reference scale
     const fan = ctx.createLinearGradient(300, 262, 450, 165);
     fan.addColorStop(0, 'rgba(255, 246, 214, 0.28)');
     fan.addColorStop(1, 'rgba(100, 200, 255, 0.06)');
@@ -461,14 +565,14 @@
       ctx.save();
       ctx.globalAlpha = pulse;
       ctx.fillStyle = 'rgba(12, 18, 38, 0.92)';
-      ctx.fillRect(190, 138, 210, 34);
+      ctx.fillRect(184, 138, 214, 34);
       ctx.strokeStyle = '#f0ca7b';
       ctx.lineWidth = 1.4;
-      ctx.strokeRect(190, 138, 210, 34);
+      ctx.strokeRect(184, 138, 214, 34);
       ctx.fillStyle = '#ffeab8';
       ctx.font = 'bold 12px Segoe UI, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('Click parts to inspect state', 295, 159);
+      ctx.fillText('Press D / → or click + to slide', 291, 159);
       ctx.restore();
     }
   }
@@ -486,7 +590,9 @@
     drawGear(getPart('crank'), 14);
     drawGear(getPart('neighborGear'), 12);
     drawClutch(getPart('clutch'));
+    drawStepper(getPart('stepLeft'), '−');
     drawBandSlider(getPart('bandSlider'));
+    drawStepper(getPart('stepRight'), '+');
     drawLock(getPart('lockAmber'));
     drawLock(getPart('lockCrimson'));
 
@@ -501,7 +607,7 @@
       ctx.fillText('G0848 — Kinetic Spectroscope', LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 14);
       ctx.fillStyle = '#e6be6c';
       ctx.font = '15px Segoe UI, sans-serif';
-      ctx.fillText('Click Start above to begin the controlled tutorial room.', LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 20);
+      ctx.fillText('Click Start or press Enter to begin the controlled tutorial room.', LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 20);
     }
 
     if (state.pointer.inside) {
@@ -526,27 +632,103 @@
     state.rafId = window.requestAnimationFrame(frame);
   }
 
+  // Pointer input mapped to exact same actions as keyboard
   canvas.addEventListener('pointerdown', (e) => {
     if (!state.started) return;
     const pt = mapPointerToLogical(e.clientX, e.clientY);
+
+    if (hitTestPart(getPart('stepLeft'), pt.x, pt.y)) {
+      slideBand(-1, 'Pointer (-)');
+      return;
+    }
+    if (hitTestPart(getPart('stepRight'), pt.x, pt.y)) {
+      slideBand(1, 'Pointer (+)');
+      return;
+    }
+    if (hitTestPart(getPart('clutch'), pt.x, pt.y)) {
+      toggleClutch('Pointer');
+      return;
+    }
+
     for (const part of state.parts) {
       if (hitTestPart(part, pt.x, pt.y)) {
         selectPart(part.id);
-        state.hintDismissed = true;
-        statusLine.textContent = `Selected: ${part.label} (${part.state})`;
-        break;
+        if (part.id === 'bandSlider' || part.id === 'crank') {
+          pointerDrag.active = true;
+          pointerDrag.partId = part.id;
+          pointerDrag.anchorX = pt.x;
+          pointerDrag.pointerId = e.pointerId;
+          canvas.setPointerCapture?.(e.pointerId);
+        } else {
+          statusLine.textContent = `Selected: ${part.label} (${part.state})`;
+        }
+        return;
       }
     }
   });
+
   canvas.addEventListener('pointermove', (e) => {
     const pt = mapPointerToLogical(e.clientX, e.clientY);
     state.pointer.x = pt.x;
     state.pointer.y = pt.y;
     state.pointer.inside = true;
+
+    if (pointerDrag.active && pointerDrag.pointerId === e.pointerId) {
+      const dx = pt.x - pointerDrag.anchorX;
+      if (Math.abs(dx) >= BAND_STEP_PX) {
+        const steps = dx > 0 ? 1 : -1;
+        slideBand(steps, 'Pointer drag');
+        pointerDrag.anchorX += steps * BAND_STEP_PX;
+      }
+    }
   });
+
+  canvas.addEventListener('pointerup', () => clearHeldInput());
+  canvas.addEventListener('pointercancel', () => clearHeldInput());
   canvas.addEventListener('pointerleave', () => {
     state.pointer.inside = false;
   });
+
+  // Keyboard input mapped to exact same actions as pointer
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat) return; // One press = exactly one notch step
+    heldKeys.add(e.code);
+
+    if (e.code === 'Enter' && !state.started) {
+      e.preventDefault();
+      startGame();
+      return;
+    }
+    if (!state.started) return;
+
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+      e.preventDefault();
+      slideBand(-1, 'Key');
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+      e.preventDefault();
+      slideBand(1, 'Key');
+    } else if (e.code === 'Space' || e.code === 'KeyC') {
+      e.preventDefault();
+      toggleClutch('Key');
+    } else if (e.code === 'Tab') {
+      e.preventDefault();
+      cycleSelection();
+    } else if (e.code === 'KeyR') {
+      e.preventDefault();
+      resetGame();
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    heldKeys.delete(e.code);
+  });
+
+  // Clear ALL held input when focus is lost or tab hidden
+  window.addEventListener('blur', clearHeldInput);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearHeldInput();
+  });
+
   window.addEventListener('resize', fitCanvasToWindow);
   startBtn.addEventListener('click', startGame);
   retryBtn.addEventListener('click', resetGame);
