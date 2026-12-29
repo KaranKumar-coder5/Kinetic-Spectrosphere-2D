@@ -1,0 +1,19 @@
+{
+  "name": "kinetic-spectrosphere-2d",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A wind-powered kinetic sculpture puzzle game built with Phaser 3 and TypeScript.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "phaser": "^3.88.2"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0"
+  }
+}
