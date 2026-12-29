@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kinetic Spectroscope</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="app">
+      <!-- Top HUD -->
+      <header class="hud" aria-label="Game status bar">
+        <div class="hud-left">
+          <span class="badge">LAB</span>
+          <div>
+            <h1 class="brand-title">Kinetic Spectroscope</h1>
+            <p id="level-label" class="level-sub">Level 1 • First Refraction</p>
+          </div>
+        </div>
+
+        <div class="hud-stats">
+          <div class="stat">
+            <span class="stat-label">SCORE</span>
+            <span id="score-val" class="stat-value">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">MOVES</span>
+            <span id="moves-val" class="stat-value">0</span>
+          </div>
+          <div class="stat stat-timer" id="timer-box">
+            <span class="stat-label">TIME</span>
+            <span id="timer-val" class="stat-value">60s</span>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button id="mute-btn" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+          <button id="help-btn" class="btn btn-ghost" type="button">Instructions</button>
+          <button id="restart-btn" class="btn btn-ghost" type="button">Restart</button>
+          <button id="menu-btn" class="btn btn-ghost" type="button">Menu</button>
+        </div>
+      </header>
+
+      <!-- Responsive Optical Bench Stage -->
+      <main class="stage-container">
+        <canvas id="game-canvas" width="960" height="580" aria-label="Kinetic Spectroscope optical puzzle board"></canvas>
+
+        <!-- Start Menu Overlay -->
+        <div id="start-overlay" class="overlay visible" role="dialog" aria-modal="true">
+          <div class="modal modal-hero">
+            <div class="prism-emblem" aria-hidden="true"></div>
+            <p class="eyebrow">OPTICAL COLOUR PUZZLE</p>
+            <h2 class="hero-title">Kinetic Spectroscope</h2>
+            <p class="hero-desc">
+              Rotate mirrors and beam splitters to guide chromatic light rays.
+              Mix <strong>Red</strong>, <strong>Green</strong>, and <strong>Blue</strong> beams to unlock every elemental detector before time runs out.
+            </p>
+
+            <div class="legend-strip">
+              <span class="chip chip-y">R + G = Yellow</span>
+              <span class="chip chip-c">G + B = Cyan</span>
+              <span class="chip chip-m">R + B = Magenta</span>
+              <span class="chip chip-w">R + G + B = White</span>
+            </div>
+
+            <div class="modal-buttons">
+              <button id="play-btn" class="btn btn-primary btn-lg" type="button">Play Game</button>
+              <button id="start-help-btn" class="btn btn-secondary btn-lg" type="button">How to Play</button>
+            </div>
+
+            <div class="level-select" aria-label="Select starting level">
+              <span class="level-select-label">Jump to Level:</span>
+              <div id="level-pills" class="pills"></div>
+            </div>
+
+            <p id="best-score-note" class="best-note">Best Score: 0</p>
+          </div>
+        </div>
+
+        <!-- Instructions Overlay -->
+        <div id="help-overlay" class="overlay" role="dialog" aria-modal="true">
+          <div class="modal">
+            <p class="eyebrow">OPTICS MANUAL</p>
+            <h2 class="modal-title">How to Play</h2>
+            <ul class="help-list">
+              <li><strong>Click a Mirror</strong> to toggle its angle (<code>/</code> ↔ <code>\</code>) and redirect rays by 90°.</li>
+              <li><strong>Click a Splitter</strong> to rotate the semi-silvered prism. It lets light pass straight <em>and</em> reflects a copy.</li>
+              <li><strong>Mix Colours:</strong> Overlap beams onto a detector to create <em>Yellow</em>, <em>Cyan</em>, <em>Magenta</em>, or <em>White</em>.</li>
+              <li><strong>Lock Every Target:</strong> Hold the matching colour briefly to charge and seal each elemental receptor.</li>
+              <li><strong>Shortcuts:</strong> <code>R</code> Restart Level • <code>M</code> Mute Audio • <code>Esc</code> Close Dialog.</li>
+            </ul>
+
+            <div class="mix-grid">
+              <div class="mix-card"><span class="swatch sw-r"></span>+<span class="swatch sw-g"></span>=<span class="swatch sw-y"></span> Yellow</div>
+              <div class="mix-card"><span class="swatch sw-g"></span>+<span class="swatch sw-b"></span>=<span class="swatch sw-c"></span> Cyan</div>
+              <div class="mix-card"><span class="swatch sw-r"></span>+<span class="swatch sw-b"></span>=<span class="swatch sw-m"></span> Magenta</div>
+              <div class="mix-card"><span class="swatch sw-r"></span>+<span class="swatch sw-g"></span>+<span class="swatch sw-b"></span>=<span class="swatch sw-w"></span> White</div>
+            </div>
+
+            <div class="modal-buttons">
+              <button id="close-help-btn" class="btn btn-primary" type="button">Got It</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Level Clear Overlay -->
+        <div id="clear-overlay" class="overlay" role="dialog" aria-modal="true">
+          <div class="modal">
+            <p class="eyebrow eyebrow-safe">SPECTRUM ALIGNED</p>
+            <h2 id="clear-title" class="modal-title">Level Complete!</h2>
+            <div class="summary-grid">
+              <div class="summary-item"><span>Time Left</span><strong id="clear-time">0s</strong></div>
+              <div class="summary-item"><span>Moves</span><strong id="clear-moves">0</strong></div>
+              <div class="summary-item"><span>Level Bonus</span><strong id="clear-bonus">+0</strong></div>
+              <div class="summary-item"><span>Total Score</span><strong id="clear-score">0</strong></div>
+            </div>
+            <div class="modal-buttons">
+              <button id="next-level-btn" class="btn btn-primary btn-lg" type="button">Next Level →</button>
+              <button id="replay-level-btn" class="btn btn-secondary" type="button">Replay</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Game Over Overlay -->
+        <div id="gameover-overlay" class="overlay" role="dialog" aria-modal="true">
+          <div class="modal">
+            <p class="eyebrow eyebrow-danger">OPTICS OFFLINE</p>
+            <h2 class="modal-title">Time Expired!</h2>
+            <p class="hero-desc">The observatory shutters closed before every elemental target reached equilibrium.</p>
+            <div class="summary-grid">
+              <div class="summary-item"><span>Level Reached</span><strong id="over-level">1</strong></div>
+              <div class="summary-item"><span>Score</span><strong id="over-score">0</strong></div>
+            </div>
+            <div class="modal-buttons">
+              <button id="over-retry-btn" class="btn btn-primary btn-lg" type="button">Try Again</button>
+              <button id="over-menu-btn" class="btn btn-secondary" type="button">Main Menu</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Victory Overlay -->
+        <div id="victory-overlay" class="overlay" role="dialog" aria-modal="true">
+          <div class="modal modal-hero">
+            <p class="eyebrow eyebrow-safe">ALL 5 CHAMBERS ILLUMINATED</p>
+            <h2 class="hero-title">Master Spectroscopist!</h2>
+            <p class="hero-desc">You bent, split, and synthesized every spectral wavelength across the observatory.</p>
+            <div class="summary-grid">
+              <div class="summary-item"><span>Final Score</span><strong id="victory-score">0</strong></div>
+              <div class="summary-item"><span>Best Score</span><strong id="victory-best">0</strong></div>
+            </div>
+            <div class="modal-buttons">
+              <button id="play-again-btn" class="btn btn-primary btn-lg" type="button">Play Again</button>
+              <button id="victory-menu-btn" class="btn btn-secondary" type="button">Main Menu</button>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <footer class="footer-bar">
+        <span id="hint-text">Click mirrors &amp; splitters to redirect light beams into matching detectors.</span>
+        <span class="footer-keys"><strong>Click</strong> Rotate • <strong>R</strong> Restart • <strong>M</strong> Mute</span>
+      </footer>
+    </div>
+
+    <script src="./game.js"></script>
+  </body>
+</html>
